@@ -1,3 +1,6 @@
+# CHV_ESPACIADO_VISUAL_V1
+# CHV_LIMPIEZA_VISUAL_V2
+# CHV_LIMPIEZA_VISUAL_V1
 from distribucion_individual_j2 import calcular_distribucion_individual_j2
 import streamlit as st
 import plotly.graph_objects as go
@@ -128,6 +131,42 @@ def calcular_distribucion(sets, jornada=1):
 
     # CHV_J8_INTEGRACION_V1
     # Distribucion colectiva estimada por set.
+    # CHV_J9_INTEGRACION_V1
+    if jornada == 9:
+        datos_j9 = {
+            1: (30, 6),
+            2: (38, 12),
+            3: (29, 11),
+            4: (39, 7),
+            5: (20, 3),
+        }
+
+        if not sets or any(s not in datos_j9 for s in sets):
+            return {}, 0
+
+        ataques = sum(datos_j9[s][0] for s in sets)
+        centrales = sum(datos_j9[s][1] for s in sets)
+
+        proporcion_central = centrales / ataques
+        zonas_exteriores = [4, 2, 5, 6, 1]
+
+        peso_total = sum(
+            REFERENCIA_ZONAS_J2[z]
+            for z in zonas_exteriores
+        )
+
+        distribucion = {3: proporcion_central * 100}
+
+        for zona in zonas_exteriores:
+            distribucion[zona] = (
+                (1 - proporcion_central)
+                * REFERENCIA_ZONAS_J2[zona]
+                / peso_total
+                * 100
+            )
+
+        return distribucion, ataques
+
     if jornada == 8:
         datos_j8 = {
             1: (32, 8),
@@ -508,7 +547,9 @@ def crear_cancha(distribucion):
 def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
     """Visualiza la distribución ofensiva colectiva por jornada."""
 
-    st.markdown("### 🏐 Distribución ofensiva por zonas")
+    st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+    st.markdown("#### 🎯 Distribución ofensiva")
+    st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
     jornada = st.selectbox(
         "Jornada",
@@ -521,13 +562,14 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
             "J6 — Jatorkide",
             "J7 — CV Oleiros",
             "J8 — Rio Duero Soria",
+            "J9 — Moreno Sáez Sporting",
         ],
         key=f"distribucion_jornada_{jugador_id}_{temporada_id}",
     )
 
     numero_jornada = int(jornada.split()[0][1:])
 
-    total_sets = 3 if numero_jornada == 8 else (5 if numero_jornada in (3, 4) else 4)
+    total_sets = 3 if numero_jornada == 8 else (5 if numero_jornada in (3, 4, 9) else 4)
 
     opciones = ["Partido completo"] + [
         f"Set {numero}" for numero in range(1, total_sets + 1)
@@ -554,6 +596,91 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
     # cuando exista un desglose suficiente por set.
 
     # CHV_J7_TARJETAS_RENDIMIENTO
+    if numero_jornada == 9:
+        import sqlite3
+
+        with sqlite3.connect(
+            "file:volley_chamar_publica.db?mode=ro",
+            uri=True
+        ) as conexion:
+            jugador = conexion.execute(
+                "SELECT nombre FROM jugadores WHERE id = ?",
+                (jugador_id,)
+            ).fetchone()
+
+        nombre = jugador[0].lower() if jugador else ""
+
+        if "portillo" in nombre:
+            colocaciones = 103
+            positivas = 61
+        elif "marina" in nombre:
+            colocaciones = 25
+            positivas = 17
+        else:
+            colocaciones = None
+            positivas = None
+
+        if colocaciones is not None:
+            calidad = positivas / colocaciones * 100
+
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 🏐 Rendimiento")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
+
+            columnas = st.columns(3)
+
+            tarjetas = [
+                (
+                    "COLOCACIONES",
+                    str(colocaciones),
+                    "Total de J9"
+                ),
+                (
+                    "CALIDAD POSITIVA",
+                    f"{calidad:.1f}%",
+                    "Calidad oficial de J9"
+                ),
+                (
+                    "POSITIVAS",
+                    str(positivas),
+                    "Perfectas + positivas"
+                ),
+            ]
+
+            for columna, (titulo, valor, descripcion) in zip(
+                columnas, tarjetas
+            ):
+                with columna:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background:linear-gradient(
+                                135deg,#24252d,#15161c
+                            );
+                            border:1px solid #41434d;
+                            border-top:4px solid #ffd700;
+                            border-radius:17px;
+                            padding:16px 10px;
+                            text-align:center;
+                            min-height:120px;
+                        ">
+                            <div style="
+                                color:#d6d6df;
+                                font-size:13px;
+                                font-weight:800;
+                            ">{titulo}</div>
+                            <div style="
+                                color:white;
+                                font-size:34px;
+                                font-weight:800;
+                                margin:12px 0;
+                            ">{valor}</div>
+                            
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
     if numero_jornada == 8:
         import sqlite3
 
@@ -581,23 +708,25 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         if colocaciones is not None:
             calidad = positivas / colocaciones * 100
 
-            st.markdown("### 🏐 Rendimiento del colocador")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 🏐 Rendimiento")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             columnas = st.columns(3)
 
             tarjetas = [
                 (
-                    "🏐 COLOCACIONES OFICIALES",
+                    "COLOCACIONES",
                     str(colocaciones),
                     "Total de J8"
                 ),
                 (
-                    "🎯 CALIDAD POSITIVA",
+                    "CALIDAD POSITIVA",
                     f"{calidad:.1f}%",
                     "Calidad oficial de J8"
                 ),
                 (
-                    "📊 COLOCACIONES POSITIVAS",
+                    "POSITIVAS",
                     str(positivas),
                     "Perfectas + positivas"
                 ),
@@ -616,9 +745,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:17px;
-                            padding:25px 12px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:175px;
+                            min-height:120px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -627,14 +756,11 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             ">{titulo}</div>
                             <div style="
                                 color:white;
-                                font-size:39px;
+                                font-size:34px;
                                 font-weight:800;
-                                margin:22px 0;
+                                margin:12px 0;
                             ">{valor}</div>
-                            <div style="
-                                color:#a9a9b5;
-                                font-size:12px;
-                            ">{descripcion}</div>
+                            
                         </div>
                         """,
                         unsafe_allow_html=True
@@ -667,23 +793,25 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         if colocaciones is not None:
             calidad = positivas / colocaciones * 100
 
-            st.markdown("### 🏐 Rendimiento del colocador")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 🏐 Rendimiento")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             columnas = st.columns(3)
 
             tarjetas = [
                 (
-                    "🏐 COLOCACIONES OFICIALES",
+                    "COLOCACIONES",
                     str(colocaciones),
                     "Total de J7"
                 ),
                 (
-                    "🎯 CALIDAD POSITIVA",
+                    "CALIDAD POSITIVA",
                     f"{calidad:.1f}%",
                     "Calidad oficial de J7"
                 ),
                 (
-                    "📊 COLOCACIONES POSITIVAS",
+                    "POSITIVAS",
                     str(positivas),
                     "Perfectas + positivas"
                 ),
@@ -702,9 +830,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:17px;
-                            padding:25px 12px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:175px;
+                            min-height:120px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -713,22 +841,194 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             ">{titulo}</div>
                             <div style="
                                 color:white;
-                                font-size:39px;
+                                font-size:34px;
                                 font-weight:800;
-                                margin:22px 0;
+                                margin:12px 0;
                             ">{valor}</div>
-                            <div style="
-                                color:#a9a9b5;
-                                font-size:12px;
-                            ">{descripcion}</div>
+                            
                         </div>
                         """,
                         unsafe_allow_html=True
                     )
 
     # CHV_VISUAL_J7_OLEIROS
+    if numero_jornada == 9:
+
+
+        # CHV_J9_COMPLEMENTOS_V2
+        # Estadísticas oficiales y participación estimada.
+        import sqlite3
+
+        with sqlite3.connect(
+            "file:volley_chamar_publica.db?mode=ro",
+            uri=True
+        ) as conexion_j9:
+            fila = conexion_j9.execute(
+                "SELECT nombre FROM jugadores WHERE id = ?",
+                (jugador_id,)
+            ).fetchone()
+
+        nombre_j9 = fila[0].lower() if fila else ""
+
+        datos_j9 = None
+
+        if "portillo" in nombre_j9:
+            datos_j9 = {
+                "colocaciones": 103,
+                "saques": 24,
+                "errores_saque": 1,
+                "ataques": 2,
+                "puntos": 3,
+                "titular": True,
+            }
+        elif "marina" in nombre_j9:
+            datos_j9 = {
+                "colocaciones": 25,
+                "saques": 4,
+                "errores_saque": 0,
+                "ataques": 0,
+                "puntos": 0,
+                "titular": False,
+            }
+
+        if datos_j9:
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📊 Estadísticas complementarias")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
+
+            columnas = st.columns(4)
+
+            tarjetas = [
+                ("SAQUES", datos_j9["saques"]),
+                ("ERRORES DE SAQUE", datos_j9["errores_saque"]),
+                ("ATAQUES", datos_j9["ataques"]),
+                ("PUNTOS", datos_j9["puntos"]),
+            ]
+
+            for columna, (titulo, valor) in zip(columnas, tarjetas):
+                with columna:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background:linear-gradient(135deg,#24252d,#15161c);
+                            border:1px solid #41434d;
+                            border-top:4px solid #ffd700;
+                            border-radius:16px;
+                            padding:16px 10px;
+                            text-align:center;
+                            min-height:110px;
+                        ">
+                            <div style="
+                                color:#d6d6df;
+                                font-size:13px;
+                                font-weight:800;
+                            ">{titulo}</div>
+                            <div style="
+                                color:white;
+                                font-size:35px;
+                                font-weight:800;
+                                margin-top:12px;
+                            ">{valor}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📈 Participación estimada por set")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
+
+            ataques_sets = [30, 38, 29, 39, 20]
+            if "marina" in nombre_j9:
+                ataques_sets[4] = 0
+
+            total_ataques = sum(ataques_sets)
+            total_colocaciones = datos_j9["colocaciones"]
+
+            columnas_sets = st.columns(5)
+
+            for numero_set, (columna, ataques_set) in enumerate(
+                zip(columnas_sets, ataques_sets),
+                start=1
+            ):
+                estimacion = (
+                    total_colocaciones * ataques_set / total_ataques
+                )
+
+                estado = (
+                    "SIN PARTICIPACIÓN" if ataques_set == 0
+                    else "TITULAR" if datos_j9["titular"]
+                    else "NO TITULAR"
+                )
+
+                with columna:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background:linear-gradient(135deg,#24252d,#15161c);
+                            border:1px solid #41434d;
+                            border-top:4px solid #ffd700;
+                            border-radius:16px;
+                            padding:16px 10px;
+                            text-align:center;
+                            min-height:120px;
+                        ">
+                            <div style="
+                                color:#d6d6df;
+                                font-size:14px;
+                                font-weight:800;
+                            ">SET {numero_set}</div>
+                            <div style="
+                                color:white;
+                                font-size:35px;
+                                font-weight:800;
+                                margin:12px 0;
+                            ">{estimacion:.1f}</div>
+                            <div style="
+                                color:#ffd700;
+                                font-size:12px;
+                                font-weight:800;
+                            ">{estado}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 🎯 Distribución ofensiva")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
+
+        distribucion, ataques = calcular_distribucion(
+            sets,
+            jornada=9
+        )
+
+        st.metric("Ataques analizados", ataques)
+
+        st.caption(
+            "Distribución colectiva estimada, no individual."
+        )
+
+        if distribucion:
+            st.plotly_chart(
+                crear_cancha(distribucion),
+                width="stretch",
+                key=f"cancha_j9_{jugador_id}_{temporada_id}",
+                config={
+                    "displayModeBar": False,
+                    "scrollZoom": False
+                }
+            )
+        else:
+            st.info(
+                "No hay distribución disponible "
+                "para esta selección."
+            )
+
+        return
+
     if numero_jornada == 8:
-        st.markdown("#### Jornada 8 · Rio Duero Soria")
 
 
         # CHV_J8_COMPLEMENTOS_V2
@@ -768,15 +1068,17 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
             }
 
         if datos_j8:
-            st.markdown("### 📊 Otras estadísticas de la jornada")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📊 Estadísticas complementarias")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             columnas = st.columns(4)
 
             tarjetas = [
-                ("🎾 SAQUES", datos_j8["saques"]),
-                ("❌ ERRORES DE SAQUE", datos_j8["errores_saque"]),
-                ("⚡ ATAQUES", datos_j8["ataques"]),
-                ("🏆 PUNTOS", datos_j8["puntos"]),
+                ("SAQUES", datos_j8["saques"]),
+                ("ERRORES DE SAQUE", datos_j8["errores_saque"]),
+                ("ATAQUES", datos_j8["ataques"]),
+                ("PUNTOS", datos_j8["puntos"]),
             ]
 
             for columna, (titulo, valor) in zip(columnas, tarjetas):
@@ -788,9 +1090,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:16px;
-                            padding:22px 10px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:140px;
+                            min-height:110px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -801,14 +1103,16 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                                 color:white;
                                 font-size:35px;
                                 font-weight:800;
-                                margin-top:20px;
+                                margin-top:12px;
                             ">{valor}</div>
                         </div>
                         """,
                         unsafe_allow_html=True
                     )
 
-            st.markdown("### Participación estimada por set")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📈 Participación estimada por set")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             ataques_sets = [32, 20, 30]
             total_ataques = sum(ataques_sets)
@@ -836,9 +1140,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:16px;
-                            padding:22px 10px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:160px;
+                            min-height:120px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -849,7 +1153,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                                 color:white;
                                 font-size:35px;
                                 font-weight:800;
-                                margin:20px 0;
+                                margin:12px 0;
                             ">{estimacion:.1f}</div>
                             <div style="
                                 color:#ffd700;
@@ -861,13 +1165,10 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                         unsafe_allow_html=True
                     )
 
-            st.caption(
-                "Participación estimada proporcional al volumen "
-                "de ataques por set; no son colocaciones "
-                "individuales registradas."
-            )
 
-        st.markdown("##### Distribución ofensiva por zonas")
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 🎯 Distribución ofensiva")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
         distribucion, ataques = calcular_distribucion(
             sets,
@@ -877,8 +1178,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         st.metric("Ataques analizados", ataques)
 
         st.caption(
-            "J8 — Distribución ofensiva colectiva estimada. "
-            "No representa decisiones individuales de cada colocador."
+            "Distribución colectiva estimada, no individual."
         )
 
         if distribucion:
@@ -900,7 +1200,6 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         return
 
     if numero_jornada == 7:
-        st.markdown("#### Jornada 7 · CV Oleiros")
 
 
         # CHV_J7_COMPLEMENTOS_V2
@@ -940,15 +1239,17 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
             }
 
         if datos_j7:
-            st.markdown("### 📊 Otras estadísticas de la jornada")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📊 Estadísticas complementarias")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             columnas = st.columns(4)
 
             tarjetas = [
-                ("🎾 SAQUES", datos_j7["saques"]),
-                ("❌ ERRORES DE SAQUE", datos_j7["errores_saque"]),
-                ("⚡ ATAQUES", datos_j7["ataques"]),
-                ("🏆 PUNTOS", datos_j7["puntos"]),
+                ("SAQUES", datos_j7["saques"]),
+                ("ERRORES DE SAQUE", datos_j7["errores_saque"]),
+                ("ATAQUES", datos_j7["ataques"]),
+                ("PUNTOS", datos_j7["puntos"]),
             ]
 
             for columna, (titulo, valor) in zip(columnas, tarjetas):
@@ -960,9 +1261,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:16px;
-                            padding:22px 10px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:140px;
+                            min-height:110px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -973,14 +1274,16 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                                 color:white;
                                 font-size:35px;
                                 font-weight:800;
-                                margin-top:20px;
+                                margin-top:12px;
                             ">{valor}</div>
                         </div>
                         """,
                         unsafe_allow_html=True
                     )
 
-            st.markdown("### Participación estimada por set")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📈 Participación estimada por set")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             ataques_sets = [28, 35, 33, 28]
             total_ataques = sum(ataques_sets)
@@ -1008,9 +1311,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             border:1px solid #41434d;
                             border-top:4px solid #ffd700;
                             border-radius:16px;
-                            padding:22px 10px;
+                            padding:16px 10px;
                             text-align:center;
-                            min-height:160px;
+                            min-height:120px;
                         ">
                             <div style="
                                 color:#d6d6df;
@@ -1021,7 +1324,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                                 color:white;
                                 font-size:35px;
                                 font-weight:800;
-                                margin:20px 0;
+                                margin:12px 0;
                             ">{estimacion:.1f}</div>
                             <div style="
                                 color:#ffd700;
@@ -1033,13 +1336,10 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                         unsafe_allow_html=True
                     )
 
-            st.caption(
-                "Participación estimada proporcional al volumen "
-                "de ataques por set; no son colocaciones "
-                "individuales registradas."
-            )
 
-        st.markdown("##### Distribución ofensiva por zonas")
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 🎯 Distribución ofensiva")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
         distribucion, ataques = calcular_distribucion(
             sets,
@@ -1049,8 +1349,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         st.metric("Ataques analizados", ataques)
 
         st.caption(
-            "J7 — Distribución ofensiva colectiva estimada. "
-            "No representa decisiones individuales de cada colocador."
+            "Distribución colectiva estimada, no individual."
         )
 
         if distribucion:
@@ -1074,7 +1373,6 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
     if numero_jornada == 6:
         import sqlite3
 
-        st.markdown("#### Jornada 6 · Jatorkide")
 
         with sqlite3.connect(
             "file:volley_chamar.db?mode=ro",
@@ -1157,33 +1455,35 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                     <div class="chv-j6-card">
                         <div class="chv-j6-label">{titulo}</div>
                         <div class="chv-j6-value">{valor}</div>
-                        <div class="chv-j6-subtitle">{subtitulo}</div>
+                        
                     </div>
                     """,
                     unsafe_allow_html=True
                 )
 
-            st.markdown("#### 🏐 Rendimiento del colocador")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 🏐 Rendimiento")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             c1, c2, c3 = st.columns(3)
 
             with c1:
                 tarjeta_j6(
-                    "🏐 COLOCACIONES OFICIALES",
+                    "COLOCACIONES",
                     total,
                     "Total de J6"
                 )
 
             with c2:
                 tarjeta_j6(
-                    "🎯 CALIDAD POSITIVA",
+                    "CALIDAD POSITIVA",
                     f"{calidad:.1f}%",
                     "Calidad oficial de J6"
                 )
 
             with c3:
                 tarjeta_j6(
-                    "📊 COLOCACIONES POSITIVAS",
+                    "POSITIVAS",
                     perfectas + positivas,
                     "Perfectas + positivas"
                 )
@@ -1194,7 +1494,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                 "registradas para este jugador en J6."
             )
 
-        st.markdown("##### Distribución ofensiva por zonas")
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 🎯 Distribución ofensiva")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
         distribucion, ataques = calcular_distribucion(
             sets,
@@ -1234,7 +1536,6 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
 
         nombre = fila[0] if fila else ""
 
-        st.markdown("#### Jornada 5 · Acenvolley")
 
         if nombre in COLOCACIONES_J5:
             datos = COLOCACIONES_J5[nombre]
@@ -1285,33 +1586,35 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                     <div class="chv-j5-card">
                         <div class="chv-j5-label">{titulo}</div>
                         <div class="chv-j5-value">{valor}</div>
-                        <div class="chv-j5-subtitle">{subtitulo}</div>
+                        
                     </div>
                     """,
                     unsafe_allow_html=True
                 )
 
-            st.markdown("#### 🏐 Rendimiento del colocador")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 🏐 Rendimiento")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             c1, c2, c3 = st.columns(3)
 
             with c1:
                 tarjeta_j5(
-                    "🏐 COLOCACIONES OFICIALES",
+                    "COLOCACIONES",
                     datos["total"],
                     "Total de J5"
                 )
 
             with c2:
                 tarjeta_j5(
-                    "🎯 CALIDAD POSITIVA",
+                    "CALIDAD POSITIVA",
                     f"{calidad:.1f}%",
                     "Calidad oficial de J5"
                 )
 
             with c3:
                 tarjeta_j5(
-                    "📊 COLOCACIONES POSITIVAS",
+                    "POSITIVAS",
                     datos["perfectas"] + datos["positivas"],
                     "Perfectas + positivas"
                 )
@@ -1333,7 +1636,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         )
 
         st.markdown(
-            "##### Distribución ofensiva estimada por zonas"
+            "#### 🎯 Distribución ofensiva"
         )
 
         st.metric("Ataques analizados", ataques)
@@ -1365,7 +1668,6 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
 
         nombre = fila[0] if fila else ""
 
-        st.markdown("#### Jornada 4 · CYL Palencia 2028")
 
         if nombre in COLOCACIONES_J4:
             datos = COLOCACIONES_J4[nombre]
@@ -1419,55 +1721,59 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                 <div class="chamar-stat-card">
                     <div class="chamar-stat-label">{titulo}</div>
                     <div class="chamar-stat-value">{valor}</div>
-                    <div class="chamar-stat-subtitle">{subtitulo}</div>
+                    
                 </div>
                 """,
                 unsafe_allow_html=True
             )
 
-        st.markdown("#### 🏐 Rendimiento del colocador")
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 🏐 Rendimiento")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
         c1, c2, c3 = st.columns(3)
 
         with c1:
             tarjeta_j4(
-                "🏐 COLOCACIONES OFICIALES",
+                "COLOCACIONES",
                 datos["total"],
                 "Total del partido"
             )
 
         with c2:
             tarjeta_j4(
-                "🎯 CALIDAD POSITIVA",
+                "CALIDAD POSITIVA",
                 f"{calidad:.1f}%",
                 "Colocaciones positivas"
             )
 
         with c3:
             tarjeta_j4(
-                "🛡️ DEFENSAS",
+                "DEFENSAS",
                 datos["defensas"],
                 "Acciones defensivas"
             )
 
-        st.markdown("#### 📊 Otras estadísticas de la jornada")
+        st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+        st.markdown("#### 📊 Estadísticas complementarias")
+        st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
         c1, c2, c3, c4 = st.columns(4)
 
         with c1:
-            tarjeta_j4("🎾 SAQUES", datos["saques"])
+            tarjeta_j4("SAQUES", datos["saques"])
 
         with c2:
             tarjeta_j4(
-                "❌ ERRORES DE SAQUE",
+                "ERRORES DE SAQUE",
                 datos["errores_saque"]
             )
 
         with c3:
-            tarjeta_j4("⚡ ATAQUES", datos["ataques"])
+            tarjeta_j4("ATAQUES", datos["ataques"])
 
         with c4:
-            tarjeta_j4("🏆 PUNTOS", datos["puntos"])
+            tarjeta_j4("PUNTOS", datos["puntos"])
 
         if seleccion != "Partido completo":
             st.markdown(
@@ -1487,7 +1793,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         )
 
         st.markdown(
-            "##### Distribución ofensiva estimada por zonas"
+            "#### 🎯 Distribución ofensiva"
         )
 
         st.metric(
@@ -1583,7 +1889,6 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
 </style>
         """, unsafe_allow_html=True)
 
-        st.markdown("#### Jornada 3 · Valladolid")
 
         if nombre in COLOCACIONES:
             resumen_j3 = obtener_resumen(nombre, sets)
@@ -1608,17 +1913,17 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
 
             indicadores = [
                 (
-                    "🏐 COLOCACIONES J3",
+                    "COLOCACIONES",
                     str(oficiales["total"]),
                     "Total oficial del partido",
                 ),
                 (
-                    "🎯 CALIDAD POSITIVA",
+                    "CALIDAD POSITIVA",
                     f"{calidad:.1f}%",
                     "Calidad oficial de J3",
                 ),
                 (
-                    "📊 COLOCACIONES ESTIMADAS",
+                    "ESTIMADAS",
                     f"{estimadas:.1f}",
                     "Selección actual",
                 ),
@@ -1639,9 +1944,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                             <div class="chv-j3-value">
                                 {valor}
                             </div>
-                            <div class="chv-j3-subtitle">
-                                {detalle}
-                            </div>
+                            
                         </div>
                         """,
                         unsafe_allow_html=True,
@@ -1660,7 +1963,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
 
 
             # CHV_J3_SETS_V3
-            st.markdown("##### Participación estimada por set")
+            st.markdown('<div style="height:32px"></div>', unsafe_allow_html=True)
+            st.markdown("#### 📈 Participación estimada por set")
+            st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
             st.markdown("""
             <style>
@@ -1735,7 +2040,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
         )
 
         st.markdown(
-            "##### Distribución ofensiva del equipo"
+            "#### 🎯 Distribución ofensiva"
         )
 
 
