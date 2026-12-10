@@ -132,6 +132,40 @@ def calcular_distribucion(sets, jornada=1):
     # CHV_J8_INTEGRACION_V1
     # Distribucion colectiva estimada por set.
     # CHV_J9_INTEGRACION_V1
+    # CHV_J10_INTEGRACION_V1
+    if jornada == 10:
+        datos_j10 = {
+            1: (27, 5),
+            2: (37, 7),
+            3: (30, 5),
+        }
+
+        if not sets or any(s not in datos_j10 for s in sets):
+            return {}, 0
+
+        ataques = sum(datos_j10[s][0] for s in sets)
+        centrales = sum(datos_j10[s][1] for s in sets)
+
+        proporcion_central = centrales / ataques
+        zonas_exteriores = [4, 2, 5, 6, 1]
+
+        peso_total = sum(
+            REFERENCIA_ZONAS_J2[z]
+            for z in zonas_exteriores
+        )
+
+        distribucion = {3: proporcion_central * 100}
+
+        for zona in zonas_exteriores:
+            distribucion[zona] = (
+                (1 - proporcion_central)
+                * REFERENCIA_ZONAS_J2[zona]
+                / peso_total
+                * 100
+            )
+
+        return distribucion, ataques
+
     if jornada == 9:
         datos_j9 = {
             1: (30, 6),
@@ -563,13 +597,14 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
             "J7 — CV Oleiros",
             "J8 — Rio Duero Soria",
             "J9 — Moreno Sáez Sporting",
+            "J10 — Arona Spring in Motion",
         ],
         key=f"distribucion_jornada_{jugador_id}_{temporada_id}",
     )
 
     numero_jornada = int(jornada.split()[0][1:])
 
-    total_sets = 3 if numero_jornada == 8 else (5 if numero_jornada in (3, 4, 9) else 4)
+    total_sets = 3 if numero_jornada in (8, 10) else (5 if numero_jornada in (3, 4, 9) else 4)
 
     opciones = ["Partido completo"] + [
         f"Set {numero}" for numero in range(1, total_sets + 1)
@@ -594,6 +629,139 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
     # Estadísticas oficiales almacenadas en SQLite.
     # La distribución ofensiva por zonas se incorporará
     # cuando exista un desglose suficiente por set.
+
+
+    if numero_jornada == 10:
+        import sqlite3
+
+        with sqlite3.connect(
+            "file:volley_chamar_publica.db?mode=ro",
+            uri=True
+        ) as con:
+            filas = con.execute("""
+                SELECT fundamento, total_acciones,
+                       errores, puntos, porcentaje_positivo,
+                       valoracion_doble_positiva,
+                       valoracion_positiva
+                FROM estadisticas_fundamento
+                WHERE jugador_id = ?
+                AND partido_id IN (
+                    SELECT id FROM partidos
+                    WHERE temporada_id = ?
+                    AND jornada = 10
+                )
+            """, (jugador_id, temporada_id)).fetchall()
+
+        datos = {
+            f[0].lower().replace("ó", "o"): f[1:]
+            for f in filas
+        }
+
+        def valor(fundamento, indice):
+            return datos.get(
+                fundamento, (0, 0, 0, 0, 0, 0)
+            )[indice] or 0
+
+        total = valor("colocacion", 0)
+        positivas = (
+            valor("colocacion", 4)
+            + valor("colocacion", 5)
+        )
+        calidad = positivas / total * 100 if total else 0
+
+        def tarjetas(titulo, elementos):
+            st.markdown(
+                '<div style="height:32px"></div>',
+                unsafe_allow_html=True
+            )
+            st.markdown("#### " + titulo)
+            st.markdown(
+                '<div style="height:6px"></div>',
+                unsafe_allow_html=True
+            )
+
+            for columna, (etiqueta, cifra) in zip(
+                st.columns(len(elementos)), elementos
+            ):
+                with columna:
+                    st.markdown(f"""
+                    <div style="
+                        background:linear-gradient(
+                            135deg,#24252d,#15161c
+                        );
+                        border:1px solid #41434d;
+                        border-top:4px solid #ffd700;
+                        border-radius:17px;
+                        padding:20px 10px;
+                        text-align:center;
+                        min-height:120px;
+                    ">
+                        <div style="
+                            color:#d6d6df;
+                            font-size:13px;
+                            font-weight:800;
+                        ">{etiqueta}</div>
+                        <div style="
+                            color:white;
+                            font-size:35px;
+                            font-weight:800;
+                            margin-top:12px;
+                        ">{cifra}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+        tarjetas("🏐 Rendimiento", [
+            ("COLOCACIONES", total),
+            ("CALIDAD POSITIVA", f"{calidad:.1f}%"),
+            ("POSITIVAS", positivas),
+        ])
+
+        tarjetas("📊 Estadísticas complementarias", [
+            ("SAQUES", valor("saque", 0)),
+            ("ERRORES DE SAQUE", valor("saque", 1)),
+            ("ATAQUES", valor("ataque", 0)),
+            ("PUNTOS", sum(
+                valor(f, 2)
+                for f in ("saque", "ataque", "bloqueo")
+            )),
+        ])
+
+        st.markdown(
+            '<div style="height:32px"></div>',
+            unsafe_allow_html=True
+        )
+        st.markdown("#### 🎯 Distribución ofensiva")
+        st.markdown(
+            '<div style="height:6px"></div>',
+            unsafe_allow_html=True
+        )
+
+        # Abel no participó en el tercer set.
+        sets_validos = [
+            s for s in sets
+            if jugador_id != 7 or s != 3
+        ]
+
+        distribucion, ataques = calcular_distribucion(
+            sets_validos, jornada=10
+        )
+
+        if distribucion:
+            st.metric("Ataques analizados", ataques)
+            st.caption("Distribución colectiva estimada, no individual.")
+            st.plotly_chart(
+                crear_cancha(distribucion),
+                width="stretch",
+                key=f"cancha_j10_{jugador_id}_{temporada_id}",
+                config={
+                    "displayModeBar": False,
+                    "scrollZoom": False
+                }
+            )
+        else:
+            st.info("Sin participación registrada en este set.")
+
+        return
 
     # CHV_J7_TARJETAS_RENDIMIENTO
     if numero_jornada == 9:

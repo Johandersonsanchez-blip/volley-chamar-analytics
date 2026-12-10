@@ -2712,6 +2712,9 @@ elif menu == "Estadísticas":
 
         _escudos_rivales = {
             "las rozas": "las_rozas.png",
+            "arona spring in motion": "Arona.png",
+            "moreno sáez sporting": "Moreno_Saez.png",
+            "moreno saez sporting": "Moreno_Saez.png",
             "covadonga": "covadonga.png",
             "valladolid": "valladolid.png",
             "palencia": "palencia.png",
