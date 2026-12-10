@@ -1047,7 +1047,32 @@ if menu == "Inicio":
 
 
 elif menu == "Equipos":
-    st.header("Gestión de equipos")
+    st.html("""
+    <div style="
+        background:linear-gradient(110deg,#22232a,#15171e);
+        border:1px solid #353842;
+        border-left:4px solid #ffd700;
+        border-radius:18px;
+        padding:18px 24px;
+        text-align:center;
+        margin-bottom:12px;
+    ">
+        <div style="color:#ffd700;font-size:11px;
+            font-weight:800;letter-spacing:4px;">
+            CHV ANALYTICS
+        </div>
+        <div style="color:white;font-size:32px;
+            font-weight:900;margin:6px 0;">
+            TEAM CENTER
+        </div>
+        <div style="width:32px;height:2px;
+            background:#ffd700;margin:8px auto;">
+        </div>
+        <div style="color:#a7a9b3;font-size:13px;">
+            Equipos registrados
+        </div>
+    </div>
+    """)
 
     if st.session_state["admin_autenticado"]:
         nombre = st.text_input("Nombre del equipo")
@@ -1071,10 +1096,151 @@ elif menu == "Equipos":
             "SELECT nombre FROM equipos ORDER BY nombre"
         ).fetchall()
 
-    st.subheader("Equipos registrados")
+    from html import escape as escapar_html
+    import base64 as b64_equipos
+    import unicodedata
+    from pathlib import Path as RutaEquipo
+
+    def normalizar_equipo(texto):
+        return "".join(
+            c for c in unicodedata.normalize("NFD", texto.lower())
+            if unicodedata.category(c) != "Mn"
+        )
+
+    with conectar() as conexion:
+        temporadas_equipos = conexion.execute("""
+            SELECT equipos.nombre, temporadas.nombre
+            FROM temporadas
+            JOIN equipos ON equipos.id = temporadas.equipo_id
+            ORDER BY temporadas.nombre DESC
+        """).fetchall()
+
+    if not equipos:
+        st.info("Todavía no hay equipos registrados.")
 
     for equipo in equipos:
-        st.write("🏐", equipo[0])
+        nombre_equipo = str(equipo[0])
+        es_chv = "chamartin vergara" in normalizar_equipo(nombre_equipo)
+
+        temporadas_lista = [
+            str(t) for e, t in temporadas_equipos
+            if e == nombre_equipo
+        ]
+
+        temporada_equipo = (
+            temporadas_lista[0] if temporadas_lista
+            else "Sin temporada registrada"
+        )
+
+        escudo_html = """
+            <div style="font-size:38px;color:#ffd700;">◇</div>
+        """
+
+        if es_chv:
+            candidatos = [
+                p for p in RutaEquipo("assets").glob("*")
+                if p.is_file()
+                and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+                and any(x in p.stem.lower() for x in
+                        ("escudo", "logo", "chv1995"))
+            ]
+
+            if candidatos:
+                imagen = candidatos[0]
+                mime = {
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp"
+                }[imagen.suffix.lower()]
+
+                datos = b64_equipos.b64encode(
+                    imagen.read_bytes()
+                ).decode()
+
+                escudo_html = (
+                    f'<img src="data:{mime};base64,{datos}" '
+                    'style="width:100%;height:100%;object-fit:contain;">'
+                )
+
+        st.html(f"""
+        <div style="
+            display:flex;
+            align-items:center;
+            flex-wrap:wrap;
+            gap:24px;
+            padding:24px;
+            margin-bottom:12px;
+            background:
+                repeating-linear-gradient(
+                    135deg,transparent 0px,transparent 65px,
+                    #ffffff03 66px,transparent 67px
+                ),
+                radial-gradient(
+                    ellipse at top left,#ffd70015,transparent 65%
+                ),
+                linear-gradient(110deg,#22232a,#15171e);
+            border:1px solid #353842;
+            border-left:4px solid #ffd700;
+            border-radius:18px;
+        ">
+            <div style="
+                width:105px;height:105px;
+                display:flex;align-items:center;
+                justify-content:center;
+                flex-shrink:0;
+            ">
+                {escudo_html}
+            </div>
+
+            <div style="flex:1;min-width:180px;">
+                <div style="
+                    color:#ffd700;font-size:11px;
+                    letter-spacing:3px;font-weight:800;
+                ">
+                    EQUIPO REGISTRADO
+                </div>
+
+                <div style="
+                    color:white;font-size:30px;
+                    font-weight:900;margin:8px 0;
+                ">
+                    {escapar_html(nombre_equipo.upper())}
+                </div>
+
+                <div style="color:#a7a9b3;font-size:13px;">
+                    TEMPORADA
+                </div>
+
+                <div style="
+                    color:white;font-size:17px;font-weight:700;
+                ">
+                    {escapar_html(temporada_equipo)}
+                </div>
+            </div>
+
+            <div style="
+                text-align:center;
+                padding:16px 24px;
+                background:#ffffff04;
+                border:1px solid #353842;
+                border-radius:12px;
+            ">
+                <div style="
+                    color:#a7a9b3;font-size:10px;
+                    letter-spacing:2px;font-weight:800;
+                ">
+                    TEMPORADAS
+                </div>
+
+                <div style="
+                    color:#ffd700;font-size:32px;font-weight:900;
+                ">
+                    {len(temporadas_lista)}
+                </div>
+            </div>
+        </div>
+        """)
 
 
 elif menu == "Cuerpo técnico":
