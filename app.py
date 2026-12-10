@@ -612,7 +612,7 @@ st.markdown("""
 
 menu = st.sidebar.radio(
     "NAVEGACIÓN",
-    ["Inicio", "Equipos", "Temporadas", "Jugadores", "Partidos", "Estadísticas"]
+    ["Inicio", "Equipos", "Cuerpo técnico", "Temporadas", "Jugadores", "Partidos", "Estadísticas"]
 )
 
 if not es_version_publica():
@@ -1077,8 +1077,51 @@ elif menu == "Equipos":
         st.write("🏐", equipo[0])
 
 
+elif menu == "Cuerpo técnico":
+    # CHV_STAFF_SPACING_V1
+    st.html("""
+    <style>
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 1.5rem !important;
+    }
+
+    [data-testid="stMainBlockContainer"]
+    [data-testid="stVerticalBlock"] {
+        gap: 16px !important;
+    }
+    </style>
+    """)
+    from perfil_entrenador import mostrar_perfil_entrenador
+    mostrar_perfil_entrenador()
+
 elif menu == "Temporadas":
-    st.header("Gestión de temporadas")
+    st.html("""
+    <div style="
+        background:
+            repeating-linear-gradient(
+                135deg,transparent 0px,transparent 65px,
+                #ffd70008 66px,transparent 67px
+            ),
+            radial-gradient(ellipse at top center,#ffd70015,transparent 70%),
+            linear-gradient(110deg,#202127,#15171e);
+        border:1px solid #353842;
+        border-left:3px solid #ffd700;
+        border-radius:16px;
+        padding:17px 20px;
+        text-align:center;
+    ">
+        <div style="color:#ffd700;font-size:10px;font-weight:800;letter-spacing:3.5px;">
+            CHAMARTÍN VERGARA · COMPETICIÓN
+        </div>
+        <div style="color:white;font-size:34px;font-weight:900;">
+            SEASON CENTER
+        </div>
+        <div style="width:38px;height:2px;background:#ffd700;margin:8px auto;"></div>
+        <div style="color:#a0a4af;font-size:12px;">
+            Historial competitivo del club
+        </div>
+    </div>
+    """)
 
     with conectar() as conexion:
         equipos = conexion.execute(
@@ -1111,19 +1154,223 @@ elif menu == "Temporadas":
     else:
         st.info("Primero debes registrar un equipo.")
 
+    # CHV_SEASON_CENTER_V1
+    from html import escape as _sc_escape
+    import re as _sc_re
+
     with conectar() as conexion:
-        temporadas_registradas = conexion.execute("""
-            SELECT equipos.nombre, temporadas.nombre
+        _sc_temporadas = conexion.execute("""
+            SELECT temporadas.id, equipos.nombre, temporadas.nombre
             FROM temporadas
             JOIN equipos ON equipos.id = temporadas.equipo_id
-            ORDER BY equipos.nombre, temporadas.nombre
+            ORDER BY temporadas.nombre DESC, equipos.nombre
         """).fetchall()
 
-    st.subheader("Temporadas registradas")
+        _sc_partidos = conexion.execute("""
+            SELECT temporada_id, resultado
+            FROM partidos
+        """).fetchall()
 
-    if temporadas_registradas:
-        for nombre_equipo, nombre_temporada in temporadas_registradas:
-            st.write(f"🏐 {nombre_equipo} — {nombre_temporada}")
+    st.html("""
+    <style>
+    .sc-card {
+        background:
+            repeating-linear-gradient(
+                135deg,transparent 0px,transparent 65px,
+                #ffd70006 66px,transparent 67px
+            ),
+            linear-gradient(120deg,#202229,#15171e);
+        border:1px solid #353842;
+        border-left:3px solid #ffd700;
+        border-radius:18px;
+        padding:25px;
+        margin:10px 0 20px;
+    }
+    .sc-top {
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:15px;
+        flex-wrap:wrap;
+        margin-bottom:22px;
+    }
+    .sc-season {
+        font-size:clamp(28px,4vw,46px);
+        font-weight:900;
+        color:#fff;
+        line-height:1.1;
+    }
+    .sc-team {
+        color:#ffd700;
+        font-size:12px;
+        font-weight:800;
+        letter-spacing:2px;
+        text-transform:uppercase;
+        margin-bottom:7px;
+    }
+    .sc-badge {
+        border:1px solid #ffd70044;
+        color:#ffd700;
+        background:#ffd7000b;
+        padding:8px 15px;
+        border-radius:20px;
+        font-size:10px;
+        font-weight:800;
+        letter-spacing:2px;
+    }
+    .sc-grid {
+        display:grid;
+        grid-template-columns:repeat(6,minmax(0,1fr));
+        gap:10px;
+    }
+    .sc-metric {
+        background:#10121888;
+        border:1px solid #353842;
+        border-radius:12px;
+        text-align:center;
+        padding:17px 5px;
+    }
+    .sc-value {
+        color:white;
+        font-size:30px;
+        font-weight:900;
+        line-height:1.2;
+    }
+    .sc-label {
+        color:#a0a4af;
+        font-size:10px;
+        font-weight:700;
+        letter-spacing:1px;
+        margin-top:7px;
+    }
+    .sc-progress {
+        height:9px;
+        border-radius:10px;
+        background:#383c47;
+        overflow:hidden;
+        margin-top:12px;
+    }
+    .sc-progress-fill {
+        height:100%;
+        background:linear-gradient(90deg,#c9a800,#ffd700);
+        border-radius:10px;
+    }
+    @media(max-width:850px) {
+        .sc-grid {
+            grid-template-columns:repeat(3,minmax(0,1fr));
+        }
+    }
+    @media(max-width:450px) {
+        .sc-grid {
+            grid-template-columns:repeat(2,minmax(0,1fr));
+        }
+    }
+    </style>
+    """)
+
+    if _sc_temporadas:
+        for _sc_id, _sc_equipo, _sc_nombre in _sc_temporadas:
+
+            _sc_v = 0
+            _sc_d = 0
+            _sc_sf = 0
+            _sc_sc = 0
+
+            for _sc_tid, _sc_resultado in _sc_partidos:
+                if _sc_tid != _sc_id:
+                    continue
+
+                _sc_match = _sc_re.fullmatch(
+                    r"\s*(\d+)\s*[-–:]\s*(\d+)\s*",
+                    str(_sc_resultado or "")
+                )
+
+                if not _sc_match:
+                    continue
+
+                _sc_a, _sc_b = map(int, _sc_match.groups())
+
+                if not (
+                    (_sc_a == 3 and 0 <= _sc_b <= 2)
+                    or (_sc_b == 3 and 0 <= _sc_a <= 2)
+                ):
+                    continue
+
+                _sc_sf += _sc_a
+                _sc_sc += _sc_b
+
+                if _sc_a > _sc_b:
+                    _sc_v += 1
+                else:
+                    _sc_d += 1
+
+            _sc_total = _sc_v + _sc_d
+            _sc_pct = 100 * _sc_v / _sc_total if _sc_total else 0
+            _sc_pct_texto = f"{_sc_pct:.0f}%" if _sc_total else "—"
+
+            _sc_metricas = [
+                ("PARTIDOS", _sc_total, "#ffffff"),
+                ("VICTORIAS", _sc_v, "#49d69a"),
+                ("DERROTAS", _sc_d, "#ef7777"),
+                ("% VICTORIAS", _sc_pct_texto, "#ffd700"),
+                ("SETS GANADOS", _sc_sf, "#ffffff"),
+                ("SETS PERDIDOS", _sc_sc, "#ffffff"),
+            ]
+
+            _sc_html = "".join(
+                f"""
+                <div class="sc-metric">
+                    <div class="sc-value" style="color:{color}">
+                        {valor}
+                    </div>
+                    <div class="sc-label">{etiqueta}</div>
+                </div>
+                """
+                for etiqueta, valor, color in _sc_metricas
+            )
+
+            st.html(f"""
+            <div class="sc-card">
+                <div class="sc-top">
+                    <div>
+                        <div class="sc-team">
+                            {_sc_escape(str(_sc_equipo))}
+                        </div>
+                        <div class="sc-season">
+                            {_sc_escape(str(_sc_nombre))}
+                        </div>
+                    </div>
+                    <div class="sc-badge">
+                        TEMPORADA
+                    </div>
+                </div>
+
+                <div class="sc-grid">
+                    {_sc_html}
+                </div>
+
+                <div style="
+                    display:flex;
+                    justify-content:space-between;
+                    margin-top:22px;
+                    color:#a0a4af;
+                    font-size:11px;
+                    font-weight:700;
+                    letter-spacing:1px;
+                ">
+                    <span>RENDIMIENTO COMPETITIVO</span>
+                    <span style="color:#ffd700">
+                        {_sc_pct_texto}
+                    </span>
+                </div>
+
+                <div class="sc-progress">
+                    <div class="sc-progress-fill"
+                         style="width:{_sc_pct:.2f}%">
+                    </div>
+                </div>
+            </div>
+            """)
     else:
         st.info("Todavía no hay temporadas registradas.")
 
@@ -2329,7 +2576,100 @@ elif menu == "Partidos":
                     else:
                         st.warning("Introduce el rival y el resultado.")
 
-        st.subheader("Partidos registrados")
+        # CHV_MATCH_CENTER_V2
+        import base64 as _mc_b64
+        import html as _mc_html
+        import unicodedata as _mc_unicode
+        from pathlib import Path as _mc_Path
+        from datetime import datetime as _mc_datetime
+
+        def _mc_normalizar(texto):
+            texto = _mc_unicode.normalize("NFKD", str(texto))
+            return "".join(c.lower() for c in texto if c.isascii() and c.isalnum())
+
+        def _mc_logo(nombre):
+            clave = _mc_normalizar(nombre)
+            candidatos = []
+
+            for imagen in _mc_Path("assets/rivales").glob("*"):
+                if imagen.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                    continue
+
+                nombre_archivo = _mc_normalizar(imagen.stem)
+
+                if nombre_archivo and (nombre_archivo in clave or clave in nombre_archivo):
+                    candidatos.append((len(nombre_archivo), imagen))
+
+            if not candidatos:
+                return '<span style="font-size:30px;color:#777;">◇</span>'
+
+            imagen = max(candidatos, key=lambda x: x[0])[1]
+            mime = {".png":"png", ".webp":"webp"}.get(imagen.suffix.lower(), "jpeg")
+            datos = _mc_b64.b64encode(imagen.read_bytes()).decode()
+
+            return f'<img src="data:image/{mime};base64,{datos}" class="mc-logo">'
+
+        st.html('<style>\n        .mc-header {\n            background:\n                repeating-linear-gradient(135deg,transparent 0px,transparent 70px,#ffffff03 71px,transparent 72px),\n                radial-gradient(ellipse at top left,#ffd70020,transparent 65%),\n                linear-gradient(110deg,#22232a,#15171e);\n            border:1px solid #353842;\n            border-left:4px solid #ffd700;\n            border-radius:18px;\n            padding:32px;\n            margin:10px 0 20px;\n        }\n        .mc-card {\n            display:grid;\n            grid-template-columns:0.65fr 2.4fr 1fr 1fr 1.1fr;\n            align-items:center;\n            gap:16px;\n            padding:16px 22px;\n            min-height:100px;\n            background:\n                repeating-linear-gradient(135deg,transparent 0px,transparent 70px,#ffffff02 71px,transparent 72px),\n                linear-gradient(110deg,#22242c,#171920);\n            border:1px solid #353842;\n            border-left:3px solid #ffd700;\n            border-radius:14px;\n            margin-bottom:5px;\n        }\n        .mc-card small {\n            display:block;\n            color:#969aa7;\n            font-size:10px;\n            font-weight:800;\n            letter-spacing:1.5px;\n            margin-bottom:6px;\n        }\n        .mc-card strong {\n            color:white;\n            font-size:16px;\n            font-weight:800;\n        }\n        .mc-round,.mc-score,.mc-date,.mc-status {\n            text-align:center;\n        }\n        .mc-round strong {\n            color:#ffd700;\n            font-size:28px;\n        }\n        .mc-score strong {\n            font-size:34px;\n            font-weight:900;\n        }\n        .mc-opponent {\n            display:flex;\n            align-items:center;\n            gap:16px;\n            min-width:0;\n        }\n        .mc-logo {\n            width:58px;\n            height:58px;\n            object-fit:contain;\n            flex-shrink:0;\n        }\n        .mc-status span {\n            display:inline-block;\n            padding:8px 14px;\n            border-radius:20px;\n            font-size:10px;\n            font-weight:800;\n            letter-spacing:1px;\n        }\n        @media(max-width:768px) {\n            .mc-card {\n                grid-template-columns:0.7fr 2fr 1fr;\n                padding:14px;\n                gap:10px;\n            }\n            .mc-date {\n                grid-column:2;\n            }\n            .mc-logo {\n                width:38px;\n                height:38px;\n            }\n            .mc-score strong {\n                font-size:25px;\n            }\n            .mc-card strong {\n                overflow-wrap:anywhere;\n            }\n        }\n        </style>')
+        st.html("""
+        <div style="
+            background:
+                repeating-linear-gradient(
+                    135deg,
+                    transparent 0px,
+                    transparent 65px,
+                    rgba(255,215,0,0.025) 66px,
+                    transparent 67px
+                ),
+                radial-gradient(
+                    ellipse at top center,
+                    #ffd70015,
+                    transparent 70%
+                ),
+                linear-gradient(110deg,#202127,#15171e);
+            border:1px solid #353842;
+            border-left:3px solid #ffd700;
+            border-radius:16px;
+            padding:17px 20px;
+            text-align:center;
+            box-sizing:border-box;
+        ">
+            <div style="
+                color:#ffd700;
+                font-size:10px;
+                font-weight:800;
+                letter-spacing:3.5px;
+                margin-bottom:5px;
+            ">
+                CHAMARTÍN VERGARA · COMPETICIÓN
+            </div>
+
+            <div style="
+                color:#ffffff;
+                font-size:clamp(25px,3vw,34px);
+                font-weight:900;
+                line-height:1.15;
+                margin:0;
+            ">
+                MATCH CENTER
+            </div>
+
+            <div style="
+                width:38px;
+                height:2px;
+                background:#ffd700;
+                margin:8px auto;
+                border-radius:2px;
+            "></div>
+
+            <div style="
+                color:#a0a4af;
+                font-size:12px;
+                line-height:1.2;
+            ">
+                Resultados de la temporada
+            </div>
+        </div>
+        """)
 
         with conectar() as conexion:
             partidos = conexion.execute("""
@@ -2355,12 +2695,57 @@ elif menu == "Partidos":
                 except ValueError:
                     estado = "Resultado no válido"
 
-                st.write(
-                    f"Jornada {jornada} | "
-                    f"{rival} | "
-                    f"{fecha} | "
-                    f"{estado} ({resultado})"
-                )
+                if estado.startswith("Victoria"):
+                    _mc_color = "#39d98a"
+                    _mc_estado = "VICTORIA"
+                elif estado.startswith("Derrota"):
+                    _mc_color = "#ef7777"
+                    _mc_estado = "DERROTA"
+                else:
+                    _mc_color = "#a0a4af"
+                    _mc_estado = "SIN CLASIFICAR"
+
+                try:
+                    _mc_fecha = _mc_datetime.fromisoformat(str(fecha)).strftime("%d/%m/%Y")
+                except ValueError:
+                    _mc_fecha = str(fecha)
+
+                _mc_rival = _mc_html.escape(str(rival))
+                _mc_resultado = _mc_html.escape(str(resultado))
+                _mc_fecha = _mc_html.escape(_mc_fecha)
+
+                st.html(f"""
+                <div class="mc-card">
+                    <div class="mc-round">
+                        <small>JORNADA</small>
+                        <strong>{jornada}</strong>
+                    </div>
+
+                    <div class="mc-opponent">
+                        {_mc_logo(rival)}
+                        <div>
+                            <small>RIVAL</small>
+                            <strong>{_mc_rival}</strong>
+                        </div>
+                    </div>
+
+                    <div class="mc-score">
+                        <small>RESULTADO</small>
+                        <strong>{_mc_resultado}</strong>
+                    </div>
+
+                    <div class="mc-date">
+                        <small>FECHA</small>
+                        <strong>{_mc_fecha}</strong>
+                    </div>
+
+                    <div class="mc-status">
+                        <span style="color:{_mc_color};border:1px solid {_mc_color}55;background:{_mc_color}12;">
+                            {_mc_estado}
+                        </span>
+                    </div>
+                </div>
+                """)
                 if st.session_state["admin_autenticado"] and st.button("🗑️Eliminar partido", key=f"eliminar_{partido_id}"): 
                     st.session_state[f"confirmar_{partido_id}"] = True
                     st.success("PRUEBA: El botón ha sido pulsado correctamente")
