@@ -106,71 +106,141 @@ def mostrar_radar_chv(resumen):
             "del número total de intentos."
         )
 
+    # CHV_RADAR_POLIGONAL_V1
+    # CHV_RADAR_CIRCULAR_V3
+
     fig = go.Figure()
 
-    # Mantener posiciones fijas para todos los fundamentos.
-    # Los valores ausentes se representan como huecos, no como cero.
-    disponibles = [
-        (nombre, valor)
-        for nombre, valor in zip(fundamentos, valores)
-        if valor is not None
-    ]
+    ejes_radar = ["Ataque", "Saque", "Recepción", "Defensa"]
 
-    if disponibles:
-        nombres = list(fundamentos)
-        datos = list(valores)
+    mapa_valores = dict(zip(fundamentos, valores))
+    datos_radar = [mapa_valores.get(e) for e in ejes_radar]
 
-        # Cerrar el polígono únicamente cuando todos los valores existen.
-        if all(valor is not None for valor in datos):
-            nombres.append(nombres[0])
-            datos.append(datos[0])
+    iconos = ["⚡", "🏐", "🛡", "🏃"]
 
-        fig.add_trace(
-            go.Scatterpolar(
-                r=datos,
-                theta=nombres,
-                mode="lines+markers",
-                connectgaps=False,
-                fill="toself" if len(disponibles) >= 3 else "none",
-                fillcolor="rgba(255,215,0,0.18)",
-                line=dict(color="#FFD700", width=3),
-                marker=dict(color="#FFD700", size=10),
-                name=modo,
-                hovertemplate=(
-                    "%{theta}: %{r:.1f} % de las acciones registradas"
-                    if modo == "Participación"
-                    else "%{theta}: %{r:.1f} % de resultado técnico"
-                ) + "<extra></extra>",
-            )
+    etiquetas = []
+
+    for eje, valor, icono in zip(ejes_radar, datos_radar, iconos):
+        porcentaje = f"{valor:.1f}%" if valor is not None else "N/D"
+
+        etiquetas.append(
+            f'<span style="color:#FFD700">{icono}</span><br>'
+            f'<b>{eje}</b><br>'
+            f'<span style="color:#FFD700"><b>{porcentaje}</b></span>'
         )
+
+    angulos = [0, 90, 180, 270]
+
+    completo = all(v is not None for v in datos_radar)
+
+    fig.add_trace(
+        go.Scatterpolar(
+            r=datos_radar + [datos_radar[0]],
+            theta=angulos + [0],
+            mode="lines+markers",
+            connectgaps=False,
+            fill="toself" if completo else "none",
+            fillcolor="rgba(255,215,0,0.30)",
+            line=dict(
+                color="#FFD700",
+                width=3
+            ),
+            marker=dict(
+                size=7,
+                color="#FFFFFF",
+                line=dict(
+                    color="#FFD700",
+                    width=2
+                )
+            ),
+            text=ejes_radar + [ejes_radar[0]],
+            hovertemplate="%{text}: %{r:.1f}%<extra></extra>"
+        )
+    )
 
     fig.update_layout(
         dragmode=False,
         clickmode="none",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#FFFFFF"),
+        font=dict(
+            color="#FFFFFF",
+            size=11
+        ),
         polar=dict(
             bgcolor="rgba(0,0,0,0)",
+            gridshape="circular",
+            domain=dict(
+                x=[0.138, 0.862],
+                y=[0.124, 0.876]
+            ),
             radialaxis=dict(
-                visible=True,
                 range=[0, 100],
+                tickvals=[20, 40, 60, 80, 100],
                 showticklabels=False,
-                ticksuffix="%",
-                gridcolor="#343640",
-                linecolor="#343640",
+                ticks="",
+                gridcolor="#414550",
+                gridwidth=1,
+                linecolor="#414550"
             ),
             angularaxis=dict(
-                categoryorder="array",
-                categoryarray=fundamentos,
-                gridcolor="#343640",
-                linecolor="#343640",
-            ),
+                type="linear",
+                rotation=90,
+                direction="clockwise",
+                tickmode="array",
+                tickvals=angulos,
+                showticklabels=False,
+                tickfont=dict(
+                    size=12,
+                    color="#FFFFFF"
+                ),
+                gridcolor="#414550",
+                linecolor="#68707C",
+                ticks=""
+            )
         ),
         showlegend=False,
-        margin=dict(l=30, r=30, t=20, b=20),
-        height=330,
+        margin=dict(l=8, r=8, t=8, b=8),
+        height=300
     )
+
+
+    # CHV1995_RADAR_SIMETRIA_V1
+    posiciones_radar = [
+        (0.50, 0.95),
+        (0.95, 0.50),
+        (0.50, 0.05),
+        (0.05, 0.50),
+    ]
+
+    iconos_radar = {
+        "Ataque": "⚡",
+        "Saque": "🏐",
+        "Recepción": "🛡️",
+        "Defensa": "🏃",
+    }
+
+    for fundamento, (x, y) in zip(ejes_radar, posiciones_radar):
+        valor = valores[fundamentos.index(fundamento)]
+        porcentaje = "N/D" if valor is None else f"{valor:.1f}%"
+
+        fig.add_annotation(
+            x=x,
+            y=y,
+            xref="paper",
+            yref="paper",
+            text=(
+                f"{iconos_radar.get(fundamento, '')}<br>"
+                f"<b>{fundamento}</b><br>"
+                f"<span style='color:#FFD700'>"
+                f"<b>{porcentaje}</b></span>"
+            ),
+            showarrow=False,
+            xanchor="center",
+            yanchor="middle",
+            align="center",
+            font=dict(size=11, color="#FFFFFF"),
+        )
 
     st.plotly_chart(
         fig,
@@ -188,7 +258,7 @@ def mostrar_radar_chv(resumen):
     if modo == "Calidad de ejecución":
         faltantes = [
             f for f in fundamentos
-            if valores[fundamentos.index(f)] is None
+            if f.lower() != 'bloqueo' and valores[fundamentos.index(f)] is None
         ]
         if faltantes:
             st.caption(
