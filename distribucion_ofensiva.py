@@ -166,6 +166,55 @@ def calcular_distribucion(sets, jornada=1):
 
         return distribucion, ataques
 
+
+    # CHV_J11_J12_DISTRIBUCION
+    if jornada in (11, 12):
+        datos_jornadas = {
+            11: {
+                1: (35, 7),
+                2: (42, 9),
+                3: (54, 8),
+                4: (32, 3),
+                5: (26, 3),
+            },
+            12: {
+                1: (33, 6),
+                2: (39, 10),
+                3: (36, 8),
+                4: (39, 6),
+            },
+        }
+
+        datos = datos_jornadas[jornada]
+
+        if not sets or any(s not in datos for s in sets):
+            return {}, 0
+
+        ataques = sum(datos[s][0] for s in sets)
+        centrales = sum(datos[s][1] for s in sets)
+
+        proporcion_central = centrales / ataques
+        zonas_exteriores = [4, 2, 5, 6, 1]
+
+        peso_total = sum(
+            REFERENCIA_ZONAS_J2[z]
+            for z in zonas_exteriores
+        )
+
+        distribucion = {
+            3: proporcion_central * 100
+        }
+
+        for zona in zonas_exteriores:
+            distribucion[zona] = (
+                (1 - proporcion_central)
+                * REFERENCIA_ZONAS_J2[zona]
+                / peso_total
+                * 100
+            )
+
+        return distribucion, ataques
+
     if jornada == 9:
         datos_j9 = {
             1: (30, 6),
@@ -598,13 +647,15 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
             "J8 — Rio Duero Soria",
             "J9 — Moreno Sáez Sporting",
             "J10 — Arona Spring in Motion",
+            "J11 — Galdakao",
+            "J12 — Las Rozas",
         ],
         key=f"distribucion_jornada_{jugador_id}_{temporada_id}",
     )
 
     numero_jornada = int(jornada.split()[0][1:])
 
-    total_sets = 3 if numero_jornada in (8, 10) else (5 if numero_jornada in (3, 4, 9) else 4)
+    total_sets = 3 if numero_jornada in (8, 10) else (5 if numero_jornada in (3, 4, 9, 11) else 4)
 
     opciones = ["Partido completo"] + [
         f"Set {numero}" for numero in range(1, total_sets + 1)
@@ -631,7 +682,7 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
     # cuando exista un desglose suficiente por set.
 
 
-    if numero_jornada == 10:
+    if numero_jornada in (10, 11, 12):
         import sqlite3
 
         with sqlite3.connect(
@@ -648,9 +699,9 @@ def mostrar_distribucion_ofensiva(jugador_id, temporada_id):
                 AND partido_id IN (
                     SELECT id FROM partidos
                     WHERE temporada_id = ?
-                    AND jornada = 10
+                    AND jornada = ?
                 )
-            """, (jugador_id, temporada_id)).fetchall()
+            """, (jugador_id, temporada_id, numero_jornada)).fetchall()
 
         datos = {
             f[0].lower().replace("ó", "o"): f[1:]

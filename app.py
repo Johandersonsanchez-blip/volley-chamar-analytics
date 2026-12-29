@@ -3272,6 +3272,7 @@ elif menu == "Estadísticas":
             "acenvolley": "acenvolley.png",
             "jatorkide": "jatorkide.png",
             "cv oleiros": "oleiros.png",
+                "galdakao": "Galdakao_png.png",
             "rio duero soria": "rio_duero_soria.png",
         }
 
@@ -3603,6 +3604,26 @@ st.markdown("""
 .st-key-chv-actividad-panel,
 .st-key-chv-radar-panel {
     margin-top: -18px !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# CHV_RESUMEN_NUMEROS_V1
+st.markdown("""
+<style>
+.st-key-chv-resumen-panel [class$="-value"] {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    font-size: 30px !important;
+    line-height: 1.2 !important;
+}
+
+.st-key-chv-resumen-panel [class$="-card"] {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    box-sizing: border-box !important;
 }
 </style>
 """, unsafe_allow_html=True)
